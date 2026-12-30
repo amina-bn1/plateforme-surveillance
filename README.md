@@ -2,6 +2,12 @@
 
 Est-ce un vrai problème, ou est-ce mon capteur qui ment ?
 
+Ce projet recueille des mesures réelles et simulées, les valide et les enregistre dans PostgreSQL. À terme, il distinguera une vraie anomalie d'un capteur défectueux avant d'envoyer une alerte.
+
+**Technologies :** C, Python, PostgreSQL, Docker
+
+**État :** l'enregistrement des mesures fonctionne. Prochaines étapes : une API, la détection d'anomalies et un tableau de bord.
+
 ## Module 1 : données (terminé)
 
 Les sources affichent des mesures en JSON, et `inserer.py` les enregistre dans PostgreSQL.
