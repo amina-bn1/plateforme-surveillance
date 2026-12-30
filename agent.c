@@ -1,0 +1,28 @@
+/* Affiche la charge du Mac en JSON, une ligne par intervalle.
+ *
+ * Compiler : cc -Wall -Wextra -o agent agent.c
+ * Essai    : ./agent   (compare avec la commande uptime)
+ */
+#include <stdio.h>
+#include <stdlib.h> /* getloadavg */
+#include <unistd.h> /* sleep */
+
+#define INTERVALLE_S 10
+#define NOM_CAPTEUR "mac-charge"
+
+int main(void)
+{
+    while (1) {
+        double charge[1];
+
+        if (getloadavg(charge, 1) != 1) {
+            fprintf(stderr, "lecture de la charge impossible\n");
+            return 1;
+        }
+
+        printf("{\"capteur\": \"%s\", \"valeur\": %.2f}\n", NOM_CAPTEUR, charge[0]);
+        fflush(stdout);
+        sleep(INTERVALLE_S);
+    }
+    return 0;
+}
