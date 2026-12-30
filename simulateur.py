@@ -3,12 +3,13 @@
 Essai : python3 simulateur.py
 """
 
-INTERVALLE_S = 5
-NOM_CAPTEUR =  "salle1-temp"
-
 import json
 import random
 import time
+
+INTERVALLE_S = 5
+NOM_CAPTEUR = "salle1-temp"
+
 
 def generer_temperature():
     """Retourne une température plausible pour un local."""

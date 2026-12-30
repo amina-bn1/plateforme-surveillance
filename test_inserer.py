@@ -27,6 +27,14 @@ class TestLireMesure(unittest.TestCase):
         with self.assertRaises(ValueError):
             lire_mesure('{"capteur": "salle1-temp", "valeur": "abc"}')
 
+    def test_valeur_nan(self):
+        with self.assertRaises(ValueError):
+            lire_mesure('{"capteur": "salle1-temp", "valeur": NaN}')
+
+    def test_nom_pas_texte(self):
+        with self.assertRaises(TypeError):
+            lire_mesure('{"capteur": 5, "valeur": 1}')
+
 
 if __name__ == "__main__":
     unittest.main()
