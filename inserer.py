@@ -1,22 +1,6 @@
-"""Lit des mesures JSON sur l'entrée standard et les insère dans PostgreSQL."""
-import json
-import sys
+"""Accès à la base : ouvre la connexion et insère une mesure."""
 import os
 import psycopg
-import math
-
-def lire_mesure(ligne):
-    """Transforme une ligne JSON en (nom du capteur, valeur)."""
-    donnees = json.loads(ligne)
-    nom_capteur = donnees["capteur"]
-    valeur = float(donnees["valeur"])
-
-    if not isinstance(nom_capteur, str):
-        raise TypeError("le nom du capteur doit être du texte")
-    if not math.isfinite(valeur):
-        raise ValueError("la valeur de la mesure doit être un nombre")
-    
-    return nom_capteur, valeur
 
 def inserer_mesure(connexion, nom_capteur, valeur):
     """Trouve l'id du capteur, puis ajoute une ligne dans mesures."""
@@ -33,19 +17,10 @@ def inserer_mesure(connexion, nom_capteur, valeur):
     )
 
 
-def main():
-    connexion = psycopg.connect(
+def ouvrir_connexion():
+    """Ouvre la connexion à la base. Utilisée ici et dans api.py."""
+    return psycopg.connect(
         host="127.0.0.1", port=5433, user="postgres",
         password=os.environ["POSTGRES_PASSWORD"], autocommit=True,
     )
-    for ligne in sys.stdin:
-        try:
-            nom_capteur, valeur = lire_mesure(ligne)
-            inserer_mesure(connexion,nom_capteur,valeur)
-            print("reçu :", nom_capteur, valeur)
-        except (json.JSONDecodeError, KeyError,ValueError,TypeError) as erreur:
-            print("ligne ignorée :", repr(erreur), file=sys.stderr)
 
-
-if __name__ == "__main__":
-    main()
