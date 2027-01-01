@@ -1,0 +1,44 @@
+# Démarre PostgreSQL et Grafana ensemble.
+# Lancer : docker compose up -d      Arrêter : docker compose down
+name: surveillance
+
+services:
+  db:
+    image: postgres:17
+    container_name: surveillance-db
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?à définir dans .env}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:?à définir dans .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - surveillance-data:/var/lib/postgresql/data
+      # Exécutés une seule fois, dans cet ordre, si la base est vide.
+      - ./schema.sql:/docker-entrypoint-initdb.d/1-schema.sql:ro
+      - ./grafana/creer_compte_lecture.sh:/docker-entrypoint-initdb.d/2-compte-lecture.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      retries: 10
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    container_name: surveillance-grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?à définir dans .env}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:?à définir dans .env}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  surveillance-data:
+    name: surveillance-data
+  grafana-data:
+    name: surveillance-grafana-data

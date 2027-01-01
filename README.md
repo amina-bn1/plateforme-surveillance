@@ -4,9 +4,9 @@ Est-ce un vrai problème, ou est-ce mon capteur qui ment ?
 
 Ce projet recueille des mesures réelles et simulées, les valide et les enregistre dans PostgreSQL. Il distingue une vraie anomalie d'un capteur défectueux avant d'ouvrir une alerte.
 
-**Technologies :** C, Python, FastAPI, PostgreSQL, Docker
+**Technologies :** C, Python, FastAPI, PostgreSQL, Grafana, Docker
 
-**État :** l'API valide et enregistre les mesures, et la détection ouvre et ferme les alertes. Prochaine étape : un tableau de bord.
+**État :** l'API valide et enregistre les mesures, et la détection ouvre et ferme les alertes, et un tableau de bord affiche le tout. Prochaine étape : tout lancer en une commande.
 
 ## Fonctionnement
 
@@ -18,32 +18,37 @@ flowchart LR
     E2 -->|HTTP et clé| API
     API -->|mesures et alertes| DB[(PostgreSQL)]
     V[surveillant.py] -->|capteurs muets| DB
+    DB -->|lecture seule| G[Grafana]
 ```
 
 Les sources affichent des mesures en JSON. `envoyer.py` les transmet à l'API, qui les valide, les enregistre dans PostgreSQL et met à jour les alertes. `surveillant.py` cherche les capteurs qui n'envoient plus rien.
 
 ### Lancer la base
 
-1. Copier `.env.example` vers `.env`, puis choisir un mot de passe et une clé d'API.
-2. Démarrer PostgreSQL :
+1. Copier `.env.example` vers `.env`, puis choisir les mots de passe et une clé d'API.
+2. Démarrer PostgreSQL et Grafana :
 
    ```bash
-   docker run --name surveillance-db --env-file .env -p 127.0.0.1:5433:5432 -v surveillance-data:/var/lib/postgresql/data -d postgres:17
+   docker compose up -d
    ```
 
-3. Créer les tables :
-
-   ```bash
-   docker exec -i surveillance-db psql -U postgres -v ON_ERROR_STOP=1 < schema.sql
-   ```
-
-Ces étapes se font une seule fois. Ensuite, `docker start surveillance-db` suffit pour redémarrer la base.
+Au premier démarrage, les tables sont créées automatiquement avec `schema.sql`.
 
 Pour une base créée avant le module 3, appliquer plutôt la migration, une seule fois :
 
 ```bash
 docker exec -i surveillance-db psql -U postgres -v ON_ERROR_STOP=1 < migrations/module3.sql
 ```
+
+### Tableau de bord
+
+Il est à l'adresse <http://127.0.0.1:3000/d/surveillance>, avec le compte `admin` et le mot de passe `GRAFANA_PASSWORD`. Il montre la courbe de température, la température actuelle, l'état des capteurs et les alertes en cours.
+
+![Tableau de bord pendant une surchauffe : la température dépasse le seuil de 30 °C et une alerte est ouverte](images/tableau-de-bord.png)
+
+Ici, le simulateur joue une surchauffe : la température franchit le seuil et une alerte s'ouvre. L'agent en C est arrêté, donc son capteur est signalé muet.
+
+Il est chargé depuis `grafana/dashboards/surveillance.json`, et Grafana lit la base avec un compte qui ne peut rien modifier. Pour changer le tableau de bord, il faut l'exporter depuis Grafana et remplacer ce fichier.
 
 ### Envoyer des mesures
 
@@ -177,3 +182,6 @@ python3 -m unittest -v
 - L'horodatage est ajouté à la réception : une mesure envoyée en retard aura la mauvaise heure.
 - Si l'API est arrêtée, les mesures envoyées pendant ce temps sont perdues.
 - L'API utilise HTTP sans chiffrement et n'écoute que sur l'ordinateur local. La clé circulerait en clair sur un réseau.
+- L'API se connecte à la base avec le compte `postgres`, qui a tous les droits. Il lui faudrait son propre compte, limité au nécessaire, comme celui de Grafana.
+- Le Z-score peut manquer une hausse très lente, car les mesures de référence montent aussi. Le seuil fixe finit par la détecter.
+- Le Z-score ne fonctionne pas au démarrage : il lui faut au moins 20 mesures récentes. D'ici là, les autres vérifications continuent.

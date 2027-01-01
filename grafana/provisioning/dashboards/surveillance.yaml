@@ -1,0 +1,9 @@
+# Charge les tableaux de bord du dossier grafana/dashboards.
+apiVersion: 1
+providers:
+  - name: surveillance
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false # le fichier du dépôt est la seule version officielle
+    options:
+      path: /etc/grafana/dashboards

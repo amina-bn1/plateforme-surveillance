@@ -1,0 +1,15 @@
+# Branche Grafana à la base au démarrage, avec le compte en lecture seule.
+apiVersion: 1
+datasources:
+  - name: Surveillance
+    uid: surveillance-db
+    type: grafana-postgresql-datasource
+    url: db:5432
+    user: grafana_lecture
+    isDefault: true
+    jsonData:
+      database: postgres
+      sslmode: disable # la connexion reste dans le réseau privé de Docker
+      postgresVersion: 1700
+    secureJsonData:
+      password: $GRAFANA_DB_PASSWORD
