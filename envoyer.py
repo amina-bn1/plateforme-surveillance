@@ -14,7 +14,8 @@ def envoyer_ligne(client, ligne):
     """Envoie une ligne telle quelle : c'est l'API qui la valide."""
     reponse = client.post(URL_API, content=ligne.encode())
     if reponse.status_code == 201:
-        print("envoyé :", ligne.strip())
+        suffixe = "  ← ALERTE en cours" if reponse.json()["alerte"] else ""
+        print("envoyé :", ligne.strip() + suffixe)
     else:
         print("refusé :", reponse.status_code, reponse.text, file=sys.stderr)
 

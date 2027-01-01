@@ -12,7 +12,8 @@ from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, Field
 
-from inserer import inserer_mesure, ouvrir_connexion
+from alertes import traiter_mesure
+from inserer import ouvrir_connexion
 
 # L'API refuse de démarrer sans clé : sinon, une clé vide serait acceptée.
 CLE_API = os.environ.get("API_KEY", "")
@@ -66,10 +67,10 @@ def lire_sante():
 def recevoir_mesure(mesure: Mesure):
     try:
         with ouvrir_connexion() as connexion:
-            inserer_mesure(connexion, mesure.capteur, mesure.valeur)
+            alerte = traiter_mesure(connexion, mesure.capteur, mesure.valeur)
     #Les erreurs pythons deviennent des status code
     except ValueError as erreur:
         raise HTTPException(status_code=404, detail=str(erreur))
     except psycopg.OperationalError:
         raise HTTPException(status_code=503, detail="base de données inaccessible")
-    return {"statut": "enregistrée"}
+    return {"alerte": alerte}

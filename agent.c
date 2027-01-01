@@ -8,10 +8,16 @@
 #include <unistd.h> /* sleep */
 
 #define INTERVALLE_S 10
-#define NOM_CAPTEUR "mac-charge"
+#define NOM_CAPTEUR "mac-charge-par-coeur"
 
 int main(void)
 {
+    long nb_coeurs = sysconf(_SC_NPROCESSORS_ONLN);
+    if (nb_coeurs < 1) {
+        fprintf(stderr, "nombre de coeurs introuvable\n");
+        return 1;
+    }
+
     while (1) {
         double charge[1];
 
@@ -20,7 +26,7 @@ int main(void)
             return 1;
         }
 
-        printf("{\"capteur\": \"%s\", \"valeur\": %.2f}\n", NOM_CAPTEUR, charge[0]);
+        printf("{\"capteur\": \"%s\", \"valeur\": %.2f}\n", NOM_CAPTEUR, charge[0]/nb_coeurs);
         fflush(stdout);
         sleep(INTERVALLE_S);
     }
