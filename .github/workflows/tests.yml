@@ -1,0 +1,77 @@
+# Vérifie le projet à chaque push, sur une machine neuve de GitHub.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: mot-de-passe-de-test
+        ports:
+          - "5433:5432"
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+
+      - name: Compiler l'agent sans aucun avertissement
+        run: cc -Wall -Wextra -Werror -o agent agent.c
+
+      - name: Lancer les tests
+        shell: bash
+        env:
+          POSTGRES_PASSWORD: mot-de-passe-de-test
+        run: |
+          python -m unittest 2>&1 | tee resultat.txt
+          if grep -q "skipped" resultat.txt; then
+            echo "Des tests ont été ignorés : la base est-elle accessible ?"
+            exit 1
+          fi
+
+  demarrage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Valeurs jetables, elles ne servent que pendant cet essai.
+    env:
+      POSTGRES_PASSWORD: mot-de-passe-de-test
+      API_KEY: cle-de-test
+      GRAFANA_PASSWORD: mot-de-passe-de-test
+      GRAFANA_DB_PASSWORD: mot-de-passe-de-test
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tout démarrer avec une seule commande
+        run: docker compose up -d --build --wait --wait-timeout 120
+
+      - name: Vérifier qu'une mesure du simulateur arrive dans la base
+        run: |
+          for _ in $(seq 30); do
+            nombre=$(docker exec surveillance-db psql -U postgres -tAc "SELECT count(*) FROM mesures")
+            if [ "$nombre" -gt 0 ]; then
+              echo "Mesures reçues : $nombre"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Aucune mesure reçue"
+          exit 1
+
+      - name: Afficher les messages en cas d'échec
+        if: failure()
+        run: docker compose logs
