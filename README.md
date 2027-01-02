@@ -34,10 +34,11 @@ Les sources affichent des mesures en JSON. `envoyer.py` les transmet à l'API, q
 
 Au premier démarrage, les tables sont créées automatiquement avec `schema.sql`.
 
-Pour une base créée avant le module 3, appliquer plutôt la migration, une seule fois :
+Pour une base créée avant le module 3, appliquer plutôt les migrations, une seule fois et dans cet ordre (seulement la deuxième si la base date du module 3 ou 4) :
 
 ```bash
 docker exec -i surveillance-db psql -U postgres -v ON_ERROR_STOP=1 < migrations/module3.sql
+docker exec -i surveillance-db psql -U postgres -v ON_ERROR_STOP=1 < migrations/module5.sql
 ```
 
 ### Tableau de bord
@@ -80,7 +81,17 @@ python3 simulateur.py | python3 envoyer.py
 ./agent | python3 envoyer.py
 ```
 
-`simulateur.py` invente des températures, et `agent` lit la charge réelle du Mac, divisée par son nombre de cœurs.
+`simulateur.py` invente des températures, et `agent` lit la charge réelle de la machine, divisée par son nombre de cœurs.
+
+Pour surveiller une autre machine, ajouter son capteur à la base, puis donner ce nom à l'agent :
+
+```bash
+docker exec -i surveillance-db psql -U postgres <<'SQL'
+INSERT INTO capteurs (nom, type, unite, min_possible, intervalle_s, seuil)
+VALUES ('serveur1-charge', 'charge', 'processus/coeur', 0, 10, 1);
+SQL
+make lancer-agent CAPTEUR=serveur1-charge
+```
 
 Dans un autre terminal, surveiller les capteurs muets :
 

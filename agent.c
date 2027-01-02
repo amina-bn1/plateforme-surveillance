@@ -1,17 +1,23 @@
-/* Affiche la charge du Mac en JSON, une ligne par intervalle.
+/* Affiche la charge de la machine en JSON, une ligne par intervalle.
  *
  * Compiler : cc -Wall -Wextra -o agent agent.c
  * Essai    : ./agent   (compare avec la commande uptime)
+ * Autre nom de capteur : ./agent serveur1-charge
  */
 #include <stdio.h>
 #include <stdlib.h> /* getloadavg */
 #include <unistd.h> /* sleep */
 
 #define INTERVALLE_S 10
-#define NOM_CAPTEUR "mac-charge-par-coeur"
+#define NOM_PAR_DEFAUT "machine1-charge"
 
-int main(void)
+int main(int argc, char *argv[])
 {
+    const char *nom_capteur = NOM_PAR_DEFAUT;
+    if (argc > 1) {
+        nom_capteur = argv[1];
+    }
+
     long nb_coeurs = sysconf(_SC_NPROCESSORS_ONLN);
     if (nb_coeurs < 1) {
         fprintf(stderr, "nombre de coeurs introuvable\n");
@@ -26,7 +32,7 @@ int main(void)
             return 1;
         }
 
-        printf("{\"capteur\": \"%s\", \"valeur\": %.2f}\n", NOM_CAPTEUR, charge[0]/nb_coeurs);
+        printf("{\"capteur\": \"%s\", \"valeur\": %.2f}\n", nom_capteur, charge[0]/nb_coeurs);
         fflush(stdout);
         sleep(INTERVALLE_S);
     }

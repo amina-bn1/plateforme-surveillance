@@ -37,7 +37,7 @@ class TestClasserValeur(unittest.TestCase):
         self.assertEqual(classer_valeur(-5, 0, 50, 30), "panne")
 
     def test_sans_maximum(self):
-        # Comme mac-charge, qui n'a pas de maximum fixe.
+        # Comme machine1-charge, qui n'a pas de maximum fixe.
         self.assertEqual(classer_valeur(12, 0, None, 8), "anomalie")
 
     def test_limites_exactes(self):

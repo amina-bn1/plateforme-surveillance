@@ -42,4 +42,4 @@ INSERT INTO capteurs
     (nom, type, unite, min_possible, max_possible, intervalle_s, seuil, saut_max, fige_apres, z_max)
 VALUES
     ('salle1-temp', 'temperature', '°C', 0, 50, 5, 30, 10, 60, 3.5),
-    ('mac-charge-par-coeur', 'charge', 'processus/coeur', 0, NULL, 10, 1, NULL, NULL, NULL);
+    ('machine1-charge', 'charge', 'processus/coeur', 0, NULL, 10, 1, NULL, NULL, NULL);
