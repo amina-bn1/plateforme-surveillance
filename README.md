@@ -1,12 +1,77 @@
 # Plateforme de surveillance
 
-Est-ce un vrai problème, ou est-ce mon capteur qui ment ?
+[![Tests](https://github.com/amina-bn1/plateforme-surveillance/actions/workflows/tests.yml/badge.svg)](https://github.com/amina-bn1/plateforme-surveillance/actions/workflows/tests.yml)
 
-Ce projet recueille des mesures réelles et simulées, les valide et les enregistre dans PostgreSQL. Il distingue une vraie anomalie d'un capteur défectueux avant d'ouvrir une alerte.
+**Est-ce un vrai problème, ou est-ce mon capteur qui ment ?**
 
-**Technologies :** C, Python, FastAPI, PostgreSQL, Grafana, Docker
+Cette plateforme reçoit les mesures de capteurs, comme la température d'un local ou la charge d'une machine, et ouvre une alerte quand quelque chose ne va pas. Elle distingue deux cas :
 
-**État :** l'API valide et enregistre les mesures, et la détection ouvre et ferme les alertes, et un tableau de bord affiche le tout. Prochaine étape : tout lancer en une commande.
+- 🔴 **Anomalie** : le problème est probablement réel. *Exemple : le local surchauffe.*
+- 🟠 **Panne** : le capteur est probablement en cause. *Exemple : il n'envoie plus rien, ou il indique 200 °C.*
+
+![Tableau de bord pendant une surchauffe : la température atteint 42 °C, avec une anomalie en rouge pour le local et une panne en orange pour un capteur muet](images/tableau-de-bord.png)
+
+```mermaid
+flowchart LR
+    C[Capteurs] -->|mesures| A[API et détection]
+    A -->|mesures et alertes| B[(PostgreSQL)]
+    S[Surveillant] -->|capteurs muets| B
+    B --> G[Tableau de bord]
+```
+
+**Technologies :** Python, FastAPI, PostgreSQL, C, Grafana, Docker, GitHub Actions
+
+## Démarrer
+
+Il faut seulement [Docker](https://docs.docker.com/get-started/get-docker/).
+
+1. Copier `.env.example` vers `.env`, puis choisir les trois mots de passe et la clé d'API.
+2. Tout démarrer :
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+3. Ouvrir <http://127.0.0.1:3000/d/surveillance>, avec le compte `admin` et le mot de passe `GRAFANA_PASSWORD`.
+
+Un capteur de température simulé envoie une mesure toutes les 5 secondes. L'autre capteur, `machine1-charge`, est signalé muet tant que son agent n'est pas lancé.
+
+Pour tout arrêter sans perdre les données : `docker compose down`.
+
+### Provoquer un problème
+
+```bash
+SCENARIO=surchauffe docker compose up -d --force-recreate simulateur
+```
+
+| Scénario | Résultat attendu |
+| --- | --- |
+| `surchauffe` | Une anomalie après environ 40 secondes, puis sa fermeture |
+| `pic` | Aucune alerte : une seule valeur élevée ne suffit pas |
+| `panne` | Une panne (200 °C), puis sa fermeture |
+| `fige` | Une panne après 60 valeurs identiques (5 minutes) |
+
+Revenir à la normale : `docker compose up -d simulateur`. Arrêter le simulateur avec `docker compose stop simulateur` produit une alerte de capteur muet après environ 15 secondes.
+
+### Mesurer la charge de la machine
+
+L'agent en C lit la charge réelle, divisée par le nombre de cœurs. Il roule en dehors de Docker, pour mesurer la vraie machine. Il faut Python 3.12, `make` et un compilateur C.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+make lancer-agent
+```
+
+Pour utiliser un autre nom de capteur, l'ajouter d'abord à la base :
+
+```bash
+docker exec -i surveillance-db psql -U postgres <<'SQL'
+INSERT INTO capteurs (nom, type, unite, min_possible, intervalle_s, seuil)
+VALUES ('serveur1-charge', 'charge', 'processus/coeur', 0, 10, 1);
+SQL
+make lancer-agent CAPTEUR=serveur1-charge
+```
 
 ## Fonctionnement
 
@@ -23,96 +88,7 @@ flowchart LR
 
 Les sources affichent des mesures en JSON. `envoyer.py` les transmet à l'API, qui les valide, les enregistre dans PostgreSQL et met à jour les alertes. `surveillant.py` cherche les capteurs qui n'envoient plus rien.
 
-### Lancer la base
-
-1. Copier `.env.example` vers `.env`, puis choisir les mots de passe et une clé d'API.
-2. Démarrer PostgreSQL et Grafana :
-
-   ```bash
-   docker compose up -d
-   ```
-
-Au premier démarrage, les tables sont créées automatiquement avec `schema.sql`.
-
-Pour une base créée avant le module 3, appliquer plutôt les migrations, une seule fois et dans cet ordre (seulement la deuxième si la base date du module 3 ou 4) :
-
-```bash
-docker exec -i surveillance-db psql -U postgres -v ON_ERROR_STOP=1 < migrations/module3.sql
-docker exec -i surveillance-db psql -U postgres -v ON_ERROR_STOP=1 < migrations/module5.sql
-```
-
-### Tableau de bord
-
-Il est à l'adresse <http://127.0.0.1:3000/d/surveillance>, avec le compte `admin` et le mot de passe `GRAFANA_PASSWORD`. Il montre la courbe de température, la température actuelle, l'état des capteurs et les alertes en cours.
-
-![Tableau de bord pendant une surchauffe : la température dépasse le seuil de 30 °C et une alerte est ouverte](images/tableau-de-bord.png)
-
-Ici, le simulateur joue une surchauffe : la température franchit le seuil et une alerte s'ouvre. L'agent en C est arrêté, donc son capteur est signalé muet.
-
-Il est chargé depuis `grafana/dashboards/surveillance.json`, et Grafana lit la base avec un compte qui ne peut rien modifier. Pour changer le tableau de bord, il faut l'exporter depuis Grafana et remplacer ce fichier.
-
-### Envoyer des mesures
-
-Une seule fois, préparer l'environnement :
-
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-cc -Wall -Wextra -o agent agent.c
-```
-
-Dans chaque nouveau terminal :
-
-```bash
-source .venv/bin/activate
-set -a; source .env; set +a
-```
-
-Lancer l'API dans un premier terminal :
-
-```bash
-fastapi dev api.py
-```
-
-Puis lancer une source par terminal (Ctrl + C pour arrêter) :
-
-```bash
-python3 simulateur.py | python3 envoyer.py
-./agent | python3 envoyer.py
-```
-
-`simulateur.py` invente des températures, et `agent` lit la charge réelle de la machine, divisée par son nombre de cœurs.
-
-Pour surveiller une autre machine, ajouter son capteur à la base, puis donner ce nom à l'agent :
-
-```bash
-docker exec -i surveillance-db psql -U postgres <<'SQL'
-INSERT INTO capteurs (nom, type, unite, min_possible, intervalle_s, seuil)
-VALUES ('serveur1-charge', 'charge', 'processus/coeur', 0, 10, 1);
-SQL
-make lancer-agent CAPTEUR=serveur1-charge
-```
-
-Dans un autre terminal, surveiller les capteurs muets :
-
-```bash
-python3 surveillant.py
-```
-
-### Provoquer un problème
-
-```bash
-python3 simulateur.py surchauffe | python3 envoyer.py
-```
-
-| Scénario | Résultat attendu |
-| --- | --- |
-| `surchauffe` | Une alerte d'anomalie, puis sa fermeture |
-| `pic` | Aucune alerte |
-| `panne` | Une alerte de panne (200 °C), puis sa fermeture |
-| `fige` | Une alerte de panne après 60 valeurs identiques (5 minutes) |
-
-Arrêter le simulateur produit une alerte de capteur muet après 15 secondes.
+Le tableau de bord est chargé depuis `grafana/dashboards/surveillance.json`. Pour le changer, il faut l'exporter depuis Grafana et remplacer ce fichier.
 
 ### Détection
 
@@ -166,10 +142,21 @@ ORDER BY alertes.debut DESC;
 
 ### Lancer les tests
 
-Les tests d'intégration créent une base temporaire. Ils sont ignorés si PostgreSQL est arrêté ou si `.env` n'est pas chargé.
+Après avoir créé `.venv` (voir « Mesurer la charge de la machine ») :
 
 ```bash
-python3 -m unittest -v
+make tests
+```
+
+Les tests d'intégration créent une base temporaire, et sont ignorés si PostgreSQL est arrêté. À chaque push, GitHub Actions lance tous les tests avec une vraie base, puis démarre le projet avec Docker et vérifie qu'une mesure arrive dans la base.
+
+### Mettre à jour une ancienne base
+
+Une nouvelle base est créée avec `schema.sql`. Pour une base créée avant le module 3, appliquer plutôt les migrations, une seule fois et dans cet ordre (seulement la deuxième si la base date du module 3 ou 4) :
+
+```bash
+docker exec -i surveillance-db psql -U postgres -v ON_ERROR_STOP=1 < migrations/module3.sql
+docker exec -i surveillance-db psql -U postgres -v ON_ERROR_STOP=1 < migrations/module5.sql
 ```
 
 ### Choix de conception

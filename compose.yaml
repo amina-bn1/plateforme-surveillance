@@ -1,4 +1,4 @@
-# Démarre PostgreSQL et Grafana ensemble.
+# Démarre tout le projet : base, API, surveillant, simulateur et Grafana.
 # Lancer : docker compose up -d      Arrêter : docker compose down
 name: surveillance
 
