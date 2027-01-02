@@ -13,4 +13,6 @@ COPY *.py ./
 RUN useradd --no-create-home application
 USER application
 
-CMD ["fastapi", "run", "api.py", "--host", "0.0.0.0", "--port", "8000"]
+# 30 s : plus long que l'intervalle des capteurs. Avec 5 s (la valeur par défaut),
+# l'API fermait parfois la connexion juste quand une mesure arrivait.
+CMD ["fastapi", "run", "api.py", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "30"]
