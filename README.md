@@ -25,7 +25,7 @@ flowchart LR
 
 Il faut seulement [Docker](https://docs.docker.com/get-started/get-docker/).
 
-1. Copier `.env.example` vers `.env`, puis choisir les trois mots de passe et la clé d'API.
+1. Copier `.env.example` vers `.env`, puis choisir les quatre mots de passe et la clé d'API.
 2. Tout démarrer :
 
    ```bash
@@ -159,11 +159,20 @@ docker exec -i surveillance-db psql -U postgres -v ON_ERROR_STOP=1 < migrations/
 docker exec -i surveillance-db psql -U postgres -v ON_ERROR_STOP=1 < migrations/module5.sql
 ```
 
+Pour une base créée avant l'ajout du compte de l'API, choisir `API_DB_PASSWORD` dans `.env`, puis créer ce compte :
+
+```bash
+docker compose up -d --wait db
+docker exec surveillance-db /docker-entrypoint-initdb.d/3-compte-api.sh
+docker compose up -d --build
+```
+
 ### Choix de conception
 
 - **Deux tables.** `capteurs` décrit chaque capteur (unité, limites, intervalle d'envoi) et `mesures` contient les valeurs reçues. Une mesure garde seulement le numéro de son capteur, ce qui évite de répéter sa description à chaque ligne.
 - **Les valeurs impossibles sont conservées.** Un DHT11 mesure de 0 à 50 °C : une valeur de 200 °C indique une panne du capteur. La refuser effacerait la preuve de cette panne.
 - **Une seule porte d'entrée.** Toutes les sources passent par l'API : la validation est écrite une seule fois, et les sources n'ont pas besoin du mot de passe de la base.
+- **Un compte par besoin.** Grafana peut seulement lire. L'API et le surveillant peuvent ajouter des mesures, et ouvrir ou fermer des alertes, mais ne peuvent rien effacer.
 - **Une mesure défectueuse n'arrête rien.** L'API la refuse avec un code clair, et `envoyer.py` continue avec les suivantes.
 - **Index sur `(capteur_id, horodatage)`.** La requête principale cherche un capteur précis, puis une période. Dans cet ordre, PostgreSQL trouve le capteur, puis lit seulement la période voulue.
 - **Une alerte par épisode.** Une seule alerte peut être ouverte par capteur, et la base elle-même le garantit avec un index unique partiel.
@@ -180,6 +189,5 @@ docker exec -i surveillance-db psql -U postgres -v ON_ERROR_STOP=1 < migrations/
 - L'horodatage est ajouté à la réception : une mesure envoyée en retard aura la mauvaise heure.
 - Si l'API est arrêtée, les mesures envoyées pendant ce temps sont perdues.
 - L'API utilise HTTP sans chiffrement et n'écoute que sur l'ordinateur local. La clé circulerait en clair sur un réseau.
-- L'API se connecte à la base avec le compte `postgres`, qui a tous les droits. Il lui faudrait son propre compte, limité au nécessaire, comme celui de Grafana.
 - Le Z-score peut manquer une hausse très lente, car les mesures de référence montent aussi. Le seuil fixe finit par la détecter.
 - Le Z-score ne fonctionne pas au démarrage : il lui faut au moins 20 mesures récentes. D'ici là, les autres vérifications continuent.

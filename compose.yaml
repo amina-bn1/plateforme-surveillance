@@ -8,6 +8,7 @@ services:
     container_name: surveillance-db
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?à définir dans .env}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?à définir dans .env}
       GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:?à définir dans .env}
     ports:
       - "127.0.0.1:5433:5432"
@@ -16,6 +17,7 @@ services:
       # Exécutés une seule fois, dans cet ordre, si la base est vide.
       - ./schema.sql:/docker-entrypoint-initdb.d/1-schema.sql:ro
       - ./grafana/creer_compte_lecture.sh:/docker-entrypoint-initdb.d/2-compte-lecture.sh:ro
+      - ./creer_compte_api.sh:/docker-entrypoint-initdb.d/3-compte-api.sh:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 5s
@@ -26,7 +28,8 @@ services:
     image: surveillance-app
     container_name: surveillance-api
     environment:
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?à définir dans .env}
+      UTILISATEUR_BD: surveillance_api
+      MOT_DE_PASSE_BD: ${API_DB_PASSWORD:?à définir dans .env}
       API_KEY: ${API_KEY:?à définir dans .env}
       HOTE_BD: db
       PORT_BD: "5432"
@@ -47,7 +50,8 @@ services:
     command: python surveillant.py
     init: true
     environment:
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?à définir dans .env}
+      UTILISATEUR_BD: surveillance_api
+      MOT_DE_PASSE_BD: ${API_DB_PASSWORD:?à définir dans .env}
       HOTE_BD: db
       PORT_BD: "5432"
     depends_on:

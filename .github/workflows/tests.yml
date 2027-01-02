@@ -50,6 +50,7 @@ jobs:
     # Valeurs jetables, elles ne servent que pendant cet essai.
     env:
       POSTGRES_PASSWORD: mot-de-passe-de-test
+      API_DB_PASSWORD: mot-de-passe-de-test
       API_KEY: cle-de-test
       GRAFANA_PASSWORD: mot-de-passe-de-test
       GRAFANA_DB_PASSWORD: mot-de-passe-de-test
@@ -71,6 +72,13 @@ jobs:
           done
           echo "Aucune mesure reçue"
           exit 1
+
+      - name: Vérifier que le compte de l'API ne peut rien effacer
+        run: |
+          if docker exec surveillance-db psql -U surveillance_api -d postgres -c "DELETE FROM mesures"; then
+            echo "Le compte de l'API a trop de droits"
+            exit 1
+          fi
 
       - name: Afficher les messages en cas d'échec
         if: failure()
