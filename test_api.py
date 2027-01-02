@@ -34,6 +34,10 @@ class TestApi(unittest.TestCase):
     def test_sante(self):
         self.assertEqual(self.client.get("/sante").status_code, 200)
 
+    def test_sante_sans_base(self):
+        self.connexion.side_effect = psycopg.OperationalError("Base de données indisponible")
+        self.assertEqual(self.client.get("/sante").status_code, 503)
+
     def test_mesure_valide(self):
         reponse = self.envoyer('{"capteur": "salle1-temp", "valeur": 24.5}')
         self.assertEqual(reponse.status_code, 201)

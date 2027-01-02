@@ -60,6 +60,12 @@ def repondre_donnees_invalides(requete, erreur):
 
 @app.get("/sante")
 def lire_sante():
+    """Dit si l'API fonctionne et si la base répond."""
+    try:
+        with ouvrir_connexion() as connexion:
+            connexion.execute("SELECT 1")
+    except psycopg.OperationalError:
+        raise HTTPException(status_code=503, detail="Base de données indisponible")
     return {"statut": "ok"}
 
 

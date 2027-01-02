@@ -2,6 +2,9 @@
 import os
 import psycopg
 
+HOTE_BD = os.environ.get("HOTE_BD", "127.0.0.1")
+PORT_BD = os.environ.get("PORT_BD", "5433")
+
 def inserer_mesure(connexion, nom_capteur, valeur):
     """Trouve l'id du capteur, puis ajoute une ligne dans mesures."""
     resultat = connexion.execute(
@@ -20,7 +23,7 @@ def inserer_mesure(connexion, nom_capteur, valeur):
 def ouvrir_connexion():
     """Ouvre la connexion à la base. Utilisée ici et dans api.py."""
     return psycopg.connect(
-        host="127.0.0.1", port=5433, user="postgres",
+        host=HOTE_BD, port=PORT_BD, user="postgres",
         password=os.environ["POSTGRES_PASSWORD"], autocommit=True,
     )
 

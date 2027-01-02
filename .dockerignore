@@ -1,0 +1,5 @@
+#Les fichiers qui ne sont pas exclues
+*
+!requirements.txt
+!*.py
+test_*.py
